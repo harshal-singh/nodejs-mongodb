@@ -1,0 +1,18 @@
+{
+  // Type-checks the plain JavaScript sources through their JSDoc annotations (`npm run typecheck`).
+  // Nothing is compiled: the code that runs is the .js on disk.
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "allowJs": true,
+    "maxNodeModuleJsDepth": 0,
+    "strict": true,
+    "module": "node16", // CommonJS, matching "type": "commonjs" in package.json
+    "target": "es2022",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.js"],
+  "exclude": ["node_modules"]
+}

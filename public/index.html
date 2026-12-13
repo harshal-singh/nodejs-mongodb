@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InsuredMine control room</title>
+  <!-- Fonts are optional polish: with no internet the page falls back to system fonts. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Apply a saved theme before first paint so the page never flashes the wrong one.
+    try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* storage blocked: fine */ }
+  </script>
+</head>
+<body>
+  <!-- Icon sprite: drawn once, reused with <use>. Strokes follow the text colour. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9.5 3v4M14.5 3v4M9.5 17v4M14.5 17v4M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v4h4"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="app">
+    <aside class="rail">
+      <a class="brand" href="#import">
+        <svg class="icon brand__mark" aria-hidden="true"><use href="#i-shield"/></svg>
+        <span class="brand__text"><strong>InsuredMine</strong><small>API control room</small></span>
+      </a>
+
+      <nav class="rail__nav" aria-label="Demo sections">
+        <p class="rail__group">Task 1 · Data</p>
+        <a class="rail__link" href="#import" data-nav="import"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import file</a>
+        <a class="rail__link" href="#search" data-nav="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Search policies</a>
+        <a class="rail__link" href="#aggregate" data-nav="aggregate"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Policies per user</a>
+        <p class="rail__group">Task 2 · Operations</p>
+        <a class="rail__link" href="#cpu" data-nav="cpu"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>CPU monitor</a>
+        <a class="rail__link" href="#scheduler" data-nav="scheduler"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Scheduled messages</a>
+      </nav>
+
+      <button id="theme-toggle" class="btn btn--ghost rail__theme" type="button" aria-label="Switch colour theme">
+        <svg class="icon icon--sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="icon icon--moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <span id="theme-label">Theme</span>
+      </button>
+    </aside>
+
+    <div class="main-col">
+      <!-- Summary first: everything here updates on its own, whichever panel is open. -->
+      <header class="topbar">
+        <div class="vitals" aria-label="Live server status">
+          <div class="vital">
+            <span class="vital__label">Server</span>
+            <span id="srv-pill" class="pill pill--neutral" role="status"><span class="pill__dot"></span><span id="srv-text">Connecting</span></span>
+          </div>
+          <div class="vital">
+            <span class="vital__label">Database</span>
+            <span id="db-pill" class="pill pill--neutral"><span class="pill__dot"></span><span id="db-text">Checking</span></span>
+          </div>
+          <div class="vital vital--cpu">
+            <span class="vital__label">CPU <span id="cpu-metric-label">process</span></span>
+            <span class="gauge">
+              <span class="gauge__track" aria-hidden="true"><span id="gauge-fill" class="gauge__fill"></span><span id="gauge-tick" class="gauge__tick"></span></span>
+              <span id="cpu-now" class="vital__value mono">–</span>
+            </span>
+          </div>
+          <div class="vital">
+            <span class="vital__label">Restarts</span>
+            <span id="restart-count" class="vital__value mono">0</span>
+          </div>
+          <div class="vital">
+            <span class="vital__label">Up for</span>
+            <span id="uptime" class="vital__value mono">–</span>
+          </div>
+        </div>
+        <ul id="collections" class="collections" aria-label="Documents in each MongoDB collection"></ul>
+      </header>
+
+      <main id="main" class="main" tabindex="-1">
+
+        <!-- ============ IMPORT ============ -->
+        <section id="panel-import" class="panel" data-panel="import" aria-labelledby="h-import" hidden>
+          <header class="panel__head">
+            <p class="eyebrow">Task 1 · upload with worker threads</p>
+            <h1 id="h-import">Import a CSV or XLSX</h1>
+            <p class="lede">The server saves the file, hands it to a worker thread and answers straight away. The worker cleans each row and writes six collections in batches of 500.</p>
+            <p class="reqs"><code class="req"><span class="method">POST</span>/api/upload</code><code class="req"><span class="method method--get">GET</span>/api/upload/:jobId</code></p>
+          </header>
+
+          <div class="grid grid--import">
+            <div class="card">
+              <h2 class="card__title">File</h2>
+              <label id="dropzone" class="dropzone" for="file-input">
+                <svg class="icon icon--xl" aria-hidden="true"><use href="#i-upload"/></svg>
+                <span class="dropzone__title">Drop a file here</span>
+                <span class="dropzone__hint">or click to choose a .csv or .xlsx (up to 50 MB)</span>
+              </label>
+              <input id="file-input" class="visually-hidden" type="file" accept=".csv,.xlsx">
+
+              <div id="file-card" class="file-card" hidden>
+                <svg class="icon icon--lg" aria-hidden="true"><use href="#i-file"/></svg>
+                <div class="file-card__text">
+                  <strong id="file-name" class="file-card__name"></strong>
+                  <span id="file-meta" class="file-card__meta"></span>
+                </div>
+              </div>
+              <div class="actions">
+                <button id="start-import" class="btn btn--primary" type="button" disabled>Start import</button>
+                <button id="clear-file" class="btn btn--ghost" type="button" hidden>Choose another file</button>
+              </div>
+              <p id="import-error" class="form-error" role="alert" hidden></p>
+              <p class="note">Upload the same file again after it finishes. Every policy already exists, so the table below reports 0 created.</p>
+            </div>
+
+            <div class="card" aria-live="polite">
+              <div class="card__head">
+                <h2 class="card__title">Import job</h2>
+                <span id="job-pill" class="pill pill--neutral"><span class="pill__dot"></span><span id="job-state">No import yet</span></span>
+              </div>
+
+              <ol class="steps" aria-label="Import stages">
+                <li id="step-upload" class="steps__item"><span class="steps__dot"></span>File received</li>
+                <li id="step-work" class="steps__item"><span class="steps__dot"></span>Worker thread parsing and saving</li>
+                <li id="step-done" class="steps__item"><span class="steps__dot"></span>Finished</li>
+              </ol>
+
+              <div class="progress" role="progressbar" aria-label="Import progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="bar-fill" class="progress__fill"></div>
+              </div>
+              <p id="bar-caption" class="progress__caption">Choose a file to begin.</p>
+
+              <dl class="stats">
+                <div class="stat"><dt>Rows read</dt><dd id="st-read" class="mono">0</dd></div>
+                <div class="stat"><dt>Accepted</dt><dd id="st-ok" class="mono">0</dd></div>
+                <div class="stat"><dt>Rejected</dt><dd id="st-bad" class="mono">0</dd></div>
+                <div class="stat"><dt>Elapsed</dt><dd id="st-time" class="mono">0 s</dd></div>
+              </dl>
+
+              <div class="heartbeat">
+                <div class="heartbeat__head">
+                  <strong>API heartbeat</strong>
+                  <span id="hb-text" class="heartbeat__text">Pings the server 4 times a second while an import runs.</span>
+                </div>
+                <div id="hb-bars" class="heartbeat__bars" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="import-results" class="card" hidden>
+            <div class="card__head">
+              <h2 class="card__title">What the import wrote</h2>
+              <span id="results-took" class="muted mono"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Collection</th><th class="num">Created now</th><th class="num">Already there</th></tr></thead>
+                <tbody id="results-body"></tbody>
+              </table>
+            </div>
+            <div id="rejected-block" hidden>
+              <h3 class="subhead">Rows that were rejected (first 20)</h3>
+              <ul id="rejected-list" class="reject-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ SEARCH ============ -->
+        <section id="panel-search" class="panel" data-panel="search" aria-labelledby="h-search" hidden>
+          <header class="panel__head">
+            <p class="eyebrow">Task 1 · search</p>
+            <h1 id="h-search">Find policies by user name</h1>
+            <p class="lede">Partial and case-insensitive. The API finds the matching users first, then their policies, newest first, with category, carrier, agent and account filled in.</p>
+            <p class="reqs"><code id="search-req" class="req"><span class="method method--get">GET</span>/api/policies/search?username=…</code></p>
+          </header>
+
+          <div class="card">
+            <div class="toolbar">
+              <div class="field field--grow">
+                <label for="search-input">User name</label>
+                <div class="input-icon">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="search-input" type="search" placeholder="Try  lura" autocomplete="off" spellcheck="false" maxlength="100">
+                </div>
+              </div>
+              <div class="field">
+                <label for="search-limit">Rows per page</label>
+                <select id="search-limit"><option>10</option><option selected>20</option><option>50</option></select>
+              </div>
+            </div>
+            <div id="search-examples" class="chips" aria-label="Example searches"></div>
+          </div>
+
+          <div class="card card--flush">
+            <div class="result-meta" aria-live="polite">
+              <span id="search-summary">Type a name to search.</span>
+              <span id="search-timing" class="muted mono"></span>
+            </div>
+            <div id="search-body" class="table-wrap"></div>
+            <nav class="pager" aria-label="Search pages">
+              <button id="search-prev" class="btn btn--secondary" type="button" disabled>Previous</button>
+              <span id="search-page" class="muted mono"></span>
+              <button id="search-next" class="btn btn--secondary" type="button" disabled>Next</button>
+            </nav>
+          </div>
+        </section>
+
+        <!-- ============ AGGREGATE ============ -->
+        <section id="panel-aggregate" class="panel" data-panel="aggregate" aria-labelledby="h-aggregate" hidden>
+          <header class="panel__head">
+            <p class="eyebrow">Task 1 · aggregation</p>
+            <h1 id="h-aggregate">Policies per user</h1>
+            <p class="lede">One MongoDB aggregation pipeline groups every policy by user, then returns one page of users and the total in a single round trip.</p>
+            <p class="reqs"><code id="agg-req" class="req"><span class="method method--get">GET</span>/api/policies/aggregate</code></p>
+          </header>
+
+          <div class="card">
+            <div class="toolbar">
+              <div class="field">
+                <span class="field__label" id="agg-sort-label">Order by</span>
+                <div class="segmented" role="radiogroup" aria-labelledby="agg-sort-label">
+                  <label><input type="radio" name="agg-sort" value="policies" checked><span>Most policies</span></label>
+                  <label><input type="radio" name="agg-sort" value="name"><span>Name A to Z</span></label>
+                </div>
+              </div>
+              <div class="field">
+                <label for="agg-min">Users with at least</label>
+                <div class="stepper">
+                  <button id="agg-min-down" class="btn btn--secondary btn--icon" type="button" aria-label="Fewer">−</button>
+                  <input id="agg-min" type="number" min="1" max="50" value="1" inputmode="numeric">
+                  <button id="agg-min-up" class="btn btn--secondary btn--icon" type="button" aria-label="More">+</button>
+                  <span class="muted">policies</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="agg-limit">Users per page</label>
+                <select id="agg-limit"><option>5</option><option selected>10</option><option>25</option></select>
+              </div>
+            </div>
+            <details class="how">
+              <summary>How the pipeline works</summary>
+              <ol id="pipeline-steps" class="pipeline"></ol>
+            </details>
+          </div>
+
+          <div id="agg-callout" class="callout" hidden></div>
+
+          <div class="card card--flush">
+            <div class="result-meta" aria-live="polite">
+              <span id="agg-summary">Loading…</span>
+              <span id="agg-timing" class="muted mono"></span>
+            </div>
+            <div id="agg-body" class="agg-list"></div>
+            <nav class="pager" aria-label="Aggregate pages">
+              <button id="agg-prev" class="btn btn--secondary" type="button" disabled>Previous</button>
+              <span id="agg-page" class="muted mono"></span>
+              <button id="agg-next" class="btn btn--secondary" type="button" disabled>Next</button>
+            </nav>
+          </div>
+        </section>
+
+        <!-- ============ CPU ============ -->
+        <section id="panel-cpu" class="panel" data-panel="cpu" aria-labelledby="h-cpu" hidden>
+          <header class="panel__head">
+            <p class="eyebrow">Task 2 · restart at 70 % CPU</p>
+            <h1 id="h-cpu">CPU monitor</h1>
+            <p class="lede">The server reports its CPU every second. A separate supervisor process restarts it when usage stays at or above the limit.</p>
+            <p class="reqs"><code class="req"><span class="method method--get">GET</span>/api/metrics/cpu</code><code class="req"><span class="method">POST</span>/api/metrics/debug/burn-cpu</code></p>
+          </header>
+
+          <div id="cpu-banner" class="callout callout--warn" role="status" hidden></div>
+
+          <div class="grid grid--cpu">
+            <div class="card">
+              <div class="card__head">
+                <h2 class="card__title">Last minute</h2>
+                <div class="legend">
+                  <span class="legend__item legend__item--primary"><i></i><span id="legend-primary">Process</span></span>
+                  <span class="legend__item legend__item--secondary"><i></i><span id="legend-secondary">Machine</span></span>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="cpu-chart" role="img" aria-label="CPU usage over the last minute"></canvas></div>
+              <dl id="cpu-tiles" class="stats stats--tight">
+                <div class="stat"><dt>Process <span class="muted">(% of one core)</span></dt><dd id="t-process" class="mono">–</dd></div>
+                <div class="stat"><dt>Whole machine</dt><dd id="t-system" class="mono">–</dd></div>
+                <div class="stat"><dt>Average, last minute</dt><dd id="t-avg" class="mono">–</dd></div>
+                <div class="stat"><dt>Memory</dt><dd id="t-mem" class="mono">–</dd></div>
+              </dl>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <div class="card__head">
+                  <h2 class="card__title">Restart rule</h2>
+                  <span id="rule-pill" class="pill pill--neutral"><span class="pill__dot"></span><span id="rule-state">Waiting</span></span>
+                </div>
+                <p id="rule-text" class="rule-text">Restart when CPU is at or above 70 % for 3 samples in a row.</p>
+                <div id="pips" class="pips" aria-hidden="true"></div>
+                <p id="pips-caption" class="muted pips-caption">0 of 3 samples over the limit</p>
+                <p id="grace-text" class="note"></p>
+              </div>
+
+              <div class="card">
+                <h2 class="card__title">Try it</h2>
+                <p class="note">Pushes CPU over the limit so you can watch the supervisor restart the server. A running import is lost when it restarts.</p>
+                <div class="form-grid form-grid--burn">
+                  <div class="field">
+                    <label for="burn-mode">Load</label>
+                    <select id="burn-mode">
+                      <option value="thread">Busy worker thread</option>
+                      <option value="block">Freeze the main thread</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="burn-seconds">Seconds</label>
+                    <input id="burn-seconds" type="number" min="5" max="60" value="20" inputmode="numeric">
+                  </div>
+                </div>
+                <button id="burn-btn" class="btn btn--danger" type="button">Push CPU over the limit</button>
+                <p id="burn-note" class="note"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card__head">
+              <h2 class="card__title">What happened</h2>
+              <span class="muted">newest first</span>
+            </div>
+            <ol id="event-log" class="log" aria-live="polite"></ol>
+          </div>
+        </section>
+
+        <!-- ============ SCHEDULER ============ -->
+        <section id="panel-scheduler" class="panel" data-panel="scheduler" aria-labelledby="h-scheduler" hidden>
+          <header class="panel__head">
+            <p class="eyebrow">Task 2 · message at a day and time</p>
+            <h1 id="h-scheduler">Scheduled messages</h1>
+            <p class="lede">The request is saved as a job in MongoDB. A scheduler checks once a second and inserts the message into the <code class="mono">messages</code> collection when its time comes, even after a restart.</p>
+            <p class="reqs"><code class="req"><span class="method">POST</span>/api/schedule</code><code class="req"><span class="method method--get">GET</span>/api/schedule</code><code class="req"><span class="method method--get">GET</span>/api/schedule/delivered</code></p>
+          </header>
+
+          <ol class="flow" aria-label="How a message travels">
+            <li><strong>POST</strong><span>job saved as pending</span></li>
+            <li><strong>Every second</strong><span>scheduler looks for due jobs</span></li>
+            <li><strong>Claim</strong><span>one atomic update, pending to processing</span></li>
+            <li><strong>Insert</strong><span>message written to <code class="mono">messages</code></span></li>
+            <li><strong>Done</strong><span>job marked done</span></li>
+          </ol>
+
+          <div class="grid grid--sched">
+            <form id="sched-form" class="card" novalidate>
+              <h2 class="card__title">Schedule a message</h2>
+              <div class="field">
+                <label for="sch-message">Message</label>
+                <textarea id="sch-message" rows="3" maxlength="1000" placeholder="Renewal reminder for policy YEEX9MOIBU7X"></textarea>
+                <span id="sch-count" class="field__hint mono">0 / 1000</span>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="sch-day">Day</label>
+                  <input id="sch-day" type="date">
+                </div>
+                <div class="field">
+                  <label for="sch-time">Time</label>
+                  <input id="sch-time" type="time" step="1">
+                </div>
+              </div>
+              <div class="field">
+                <label for="sch-tz">Time zone</label>
+                <input id="sch-tz" list="tz-list" autocomplete="off" spellcheck="false">
+                <datalist id="tz-list"></datalist>
+                <span id="sch-clock" class="field__hint mono"></span>
+              </div>
+              <div class="field">
+                <span class="field__label" id="sch-quick-label">Quick pick</span>
+                <div class="chips" role="group" aria-labelledby="sch-quick-label">
+                  <button class="chip chip--button" type="button" data-offset="30">In 30 seconds</button>
+                  <button class="chip chip--button" type="button" data-offset="60">In 1 minute</button>
+                  <button class="chip chip--button" type="button" data-offset="120">In 2 minutes</button>
+                </div>
+              </div>
+              <div class="actions">
+                <button id="sch-submit" class="btn btn--primary" type="submit">Schedule message</button>
+              </div>
+              <p id="sch-feedback" class="form-feedback" role="alert" hidden></p>
+            </form>
+
+            <div class="stack">
+              <div class="card card--flush">
+                <div class="card__head card__head--pad">
+                  <h2 class="card__title">Job queue</h2>
+                  <span class="muted mono">scheduled_messages</span>
+                </div>
+                <ul id="job-list" class="rows"></ul>
+              </div>
+              <div class="card card--flush">
+                <div class="card__head card__head--pad">
+                  <h2 class="card__title">Inserted messages</h2>
+                  <span class="muted mono">messages</span>
+                </div>
+                <ul id="delivered-list" class="rows"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

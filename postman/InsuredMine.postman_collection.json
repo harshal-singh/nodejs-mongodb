@@ -1,0 +1,866 @@
+{
+  "info": {
+    "name": "InsuredMine API",
+    "description": "Run the folders top to bottom. 1) Start the server (`npm start`). 2) In \"Upload\", pick the CSV in the file field of the first request. The later requests reuse the ids saved by earlier ones.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "scheduleId",
+      "value": ""
+    },
+    {
+      "key": "day",
+      "value": ""
+    },
+    {
+      "key": "time",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"server is up\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Task 1 - Upload (worker thread)",
+      "item": [
+        {
+          "name": "POST /api/upload (choose the CSV or XLSX in the \"file\" field)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"returns a jobId\", () => pm.expect(body.jobId).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"jobId\", body.jobId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "upload"
+              ]
+            },
+            "description": "multipart/form-data, field name must be \"file\". .csv or .xlsx, max 50 MB. Returns immediately; the import runs in a worker thread."
+          }
+        },
+        {
+          "name": "GET /api/upload/:jobId (repeat until status = completed)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"job found\", () => pm.response.to.have.status(200));",
+                  "const job = pm.response.json();",
+                  "console.log(job.status, JSON.stringify(job.progress));",
+                  "pm.test(\"status is valid\", () => pm.expect([\"processing\", \"completed\", \"failed\"]).to.include(job.status));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/upload/{{jobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "upload",
+                "{{jobId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/upload - wrong file type (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 for .txt\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "upload"
+              ]
+            },
+            "description": "Pick any .txt file here to see the rejection."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Task 1 - Search and aggregate",
+      "item": [
+        {
+          "name": "Search by user name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"has paging fields\", () => pm.expect(b).to.include.keys(\"total\", \"totalPages\", \"data\"));",
+                  "pm.test(\"every row has a policy number\", () => b.data.forEach(p => pm.expect(p.policyNumber).to.be.a(\"string\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search?username=lura&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "lura"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search - missing username (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Search - injection attempt is rejected (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400, not an object query\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search?username[$ne]=x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "username[$ne]",
+                  "value": "x"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aggregate - policies per user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"one row per user\", () => pm.expect(b.data.length).to.be.at.most(5));",
+                  "pm.test(\"policyCount matches policies[]\", () => b.data.forEach(u => pm.expect(u.policyCount).to.eql(u.policies.length)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/aggregate?page=1&limit=5&sort=policies&minPolicies=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "aggregate"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                },
+                {
+                  "key": "sort",
+                  "value": "policies"
+                },
+                {
+                  "key": "minPolicies",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aggregate - sorted by name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/aggregate?sort=name&limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "aggregate"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "name"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aggregate - bad sort (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/aggregate?sort=evil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "aggregate"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "evil"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Task 2 - CPU monitor",
+      "item": [
+        {
+          "name": "GET /api/metrics/cpu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"shows the limit and restart info\", () => pm.expect(b).to.include.keys(\"limit\", \"restart\"));",
+                  "pm.test(\"limit has the rule the demo page draws\", () => pm.expect(b.limit).to.include.keys(\"percent\", \"samplesInARow\", \"intervalMs\", \"graceMs\", \"historySize\"));",
+                  "pm.test(\"uptimeSeconds is a number\", () => pm.expect(b.uptimeSeconds).to.be.a(\"number\"));",
+                  "console.log(\"CPU:\", JSON.stringify(b.latest), \"restarts:\", b.restart.count);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/metrics/cpu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "metrics",
+                "cpu"
+              ]
+            }
+          }
+        },
+        {
+          "name": "DEMO ONLY: POST burn-cpu (needs ENABLE_DEBUG_ROUTES=true; server restarts itself)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/metrics/debug/burn-cpu?seconds=20&mode=thread",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "metrics",
+                "debug",
+                "burn-cpu"
+              ],
+              "query": [
+                {
+                  "key": "seconds",
+                  "value": "20"
+                },
+                {
+                  "key": "mode",
+                  "value": "thread"
+                }
+              ]
+            },
+            "description": "Pushes CPU above 70 %. After the start-up grace the supervisor restarts the server; then GET /api/metrics/cpu shows restart.count = 1. Never enable in production."
+          }
+        },
+        {
+          "name": "DEMO ONLY: GET /api/stats (needs ENABLE_DEBUG_ROUTES=true)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json().collections;",
+                  "pm.test(\"counts for all 8 collections\", () => pm.expect(c).to.have.all.keys(\"agents\", \"users\", \"user_accounts\", \"lobs\", \"carriers\", \"policies\", \"scheduled_messages\", \"messages\"));",
+                  "console.log(\"collections:\", JSON.stringify(c));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats"
+              ]
+            },
+            "description": "Exact document counts per collection. The demo page shows these in its status strip. Returns 404 unless ENABLE_DEBUG_ROUTES=true."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Task 2 - Scheduled message",
+      "item": [
+        {
+          "name": "POST /api/schedule (90 seconds from now)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = new Date(Date.now() + 90 * 1000);",
+                  "pm.collectionVariables.set(\"day\", t.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set(\"time\", t.toISOString().slice(11, 19));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"starts pending\", () => pm.expect(b.status).to.eql(\"pending\"));",
+                  "pm.test(\"Location header points at the job\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(b.id));",
+                  "pm.collectionVariables.set(\"scheduleId\", b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Hello from Postman\",\n  \"day\": \"{{day}}\",\n  \"time\": \"{{time}}\",\n  \"timezone\": \"UTC\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ]
+            },
+            "description": "The pre-request script fills {{day}} and {{time}} with a moment 90 s ahead (UTC), so the demo always works. Wait ~90 s, then check the job and the delivered list."
+          }
+        },
+        {
+          "name": "GET /api/schedule/:id (pending, then done after ~90 s)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().status);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/{{scheduleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "{{scheduleId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/schedule (recent jobs, newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"has data array and the limit\", () => { pm.expect(b.data).to.be.an(\"array\"); pm.expect(b.limit).to.eql(10); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "The most recent jobs of any status (pending, processing, done, failed). The demo page uses this to show the queue moving."
+          }
+        },
+        {
+          "name": "GET /api/schedule - bad limit (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"clear message\", () => pm.expect(pm.response.json().error).to.match(/limit must be a whole number between 1 and 100/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule?limit=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/schedule/delivered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has data array\", () => pm.expect(pm.response.json().data).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule/delivered?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule",
+                "delivered"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/schedule - weekday + time zone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Weekly hello\",\n  \"day\": \"monday\",\n  \"time\": \"09:00\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/schedule - in the past (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 not in the future\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"too late\",\n  \"day\": \"2020-01-01\",\n  \"time\": \"10:00\",\n  \"timezone\": \"UTC\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/schedule - missing message (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"day\": \"2999-01-01\",\n  \"time\": \"10:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/schedule - non-existent time, DST gap (expect 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400: 02:30 does not exist that day in New York\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"gap\",\n  \"day\": \"2030-03-10\",\n  \"time\": \"02:30\",\n  \"timezone\": \"America/New_York\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "schedule"
+              ]
+            },
+            "description": "2030-03-10 is the US spring-forward day: clocks jump from 02:00 to 03:00, so 02:30 never happens."
+          }
+        }
+      ]
+    }
+  ]
+}

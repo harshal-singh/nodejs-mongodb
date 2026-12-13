@@ -1,0 +1,39 @@
+{
+  "name": "insuredmine",
+  "version": "1.0.0",
+  "description": "Insurance policy import, search and aggregation API with CPU-based auto-restart and scheduled messages",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/supervisor.js",
+    "start:direct": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "check-db": "node src/scripts/check-db.js",
+    "preview-file": "node src/scripts/preview-file.js",
+    "event-loop-demo": "node src/scripts/event-loop-demo.js",
+    "test": "node tests/run-all.js",
+    "demo:offline": "node tests/helpers/demo-offline.js",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "luxon": "^3.7.2",
+    "mongoose": "^9.13.4",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/luxon": "^3.7.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "mingo": "^7.2.8",
+    "nodemon": "^3.1.14",
+    "typescript": "^7.0.2"
+  }
+}
