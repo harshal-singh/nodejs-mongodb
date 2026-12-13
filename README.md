@@ -12,6 +12,29 @@ Everything is plain JavaScript (CommonJS). Types are checked with JSDoc comments
 
 ---
 
+## Screenshots
+
+The demo page (see "2a. Live demo page") drives every endpoint. Click an image for the full size.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/01-import.png"><img src="docs/screenshots/01-import.png" alt="Import page after importing the sample CSV: 1,198 rows accepted and 0 rejected, with created and already-existing counts per collection" width="100%"></a><br><sub><b>Task 1 · Import.</b> 1,198 rows accepted, 0 rejected; created versus already-existing documents per collection; API heartbeat during the import.</sub></td>
+<td width="50%"><a href="docs/screenshots/02-search.png"><img src="docs/screenshots/02-search.png" alt="Search page showing seven policies whose user name contains 'wan', with the matches highlighted" width="100%"></a><br><sub><b>Task 1 · Search.</b> Partial, case-insensitive search by user name with highlighted matches and paging.</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/03-aggregate.png"><img src="docs/screenshots/03-aggregate.png" alt="Policies per user page with the aggregation pipeline stages and an expanded user row listing the policy" width="100%"></a><br><sub><b>Task 1 · Aggregation.</b> Policies per user from a single aggregation pipeline, with its stages and an expandable policy list.</sub></td>
+<td width="50%"><a href="docs/screenshots/06-scheduler.png"><img src="docs/screenshots/06-scheduler.png" alt="Scheduled messages page with one done job, two pending jobs counting down and the inserted message" width="100%"></a><br><sub><b>Task 2 · Scheduled messages.</b> A job moves from pending to done and its message is inserted within a second of its due time.</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/04-cpu-over-limit.png"><img src="docs/screenshots/04-cpu-over-limit.png" alt="CPU monitor chart with the process CPU spiking above the 70 percent limit and two of three samples recorded" width="100%"></a><br><sub><b>Task 2 · CPU monitor.</b> A burst above the 70 % limit: two of the three consecutive samples needed for a restart are recorded.</sub></td>
+<td width="50%"><a href="docs/screenshots/05-cpu-restarted-dark.png"><img src="docs/screenshots/05-cpu-restarted-dark.png" alt="CPU monitor in dark mode after the automatic restart, with the event log showing the restart and its reason" width="100%"></a><br><sub><b>Task 2 · After the automatic restart</b> (dark theme). The event log records the restart and its reason; the restart counter reads 1.</sub></td>
+</tr>
+</table>
+
+The screenshots were captured from `npm run demo:offline` (in-memory data, so no database is needed). The page and API code are the same as with MongoDB, except that the import runs in-process rather than in a worker thread, and a restart empties the data (all counts read 0 in the last image).
+
+---
+
 ## 1. Run it
 
 Requirements: Node 20+ (developed on Node 24), a MongoDB Atlas cluster (or any MongoDB).
@@ -181,6 +204,7 @@ src/
   supervisor/    the process that restarts the server
   utils/, scripts/
 public/          the demo page (index.html, css/styles.css, js/*.js), served at /demo only when ENABLE_DEBUG_ROUTES=true
+docs/            screenshots used in this README
 tests/           10 suites run by `npm test`, with in-memory stand-ins for MongoDB; helpers/demo-offline.js runs the demo without a database
 ```
 
